@@ -1,0 +1,12 @@
+# Fichiers personnels de l'editeur
+.idea/
+*.iml
+.vscode/
+
+# Fichiers generes
+target/
+node_modules/
+dist/
+
+# Secrets
+.env
