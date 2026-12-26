@@ -1,0 +1,18 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+# Base de donnees reservee a ce service
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/student_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:admin}
+    hikari:
+      connection-timeout: 3000 # base inaccessible : erreur en 3 s au lieu de 30 s
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+app:
+  seed: true # insere quelques donnees si la base est vide

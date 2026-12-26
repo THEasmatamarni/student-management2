@@ -1,0 +1,34 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  reactor:
+    context-propagation: auto # garde l'identifiant de trace dans le code reactif
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 30s
+          # lb:// = adresse trouvee dans Eureka, avec equilibrage de charge
+          routes:
+            - id: student-service
+              uri: lb://student-service
+              predicates:
+                - Path=/api/students/**,/api/departments/**
+            - id: course-service
+              uri: lb://course-service
+              predicates:
+                - Path=/api/courses/**
+            - id: enrollment-service
+              uri: lb://enrollment-service
+              predicates:
+                - Path=/api/enrollments/**,/api/resilience/**
+
+app:
+  security:
+    # Comptes de demonstration
+    admin-password: ${ADMIN_PASSWORD:admin123}
+    reader-password: ${READER_PASSWORD:lecteur123}
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}
