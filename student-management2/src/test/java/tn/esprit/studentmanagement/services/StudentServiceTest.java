@@ -4,9 +4,13 @@ package tn.esprit.studentmanagement.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import tn.esprit.studentmanagement.entities.Student;
 import tn.esprit.studentmanagement.repositories.StudentRepository;
 
@@ -48,6 +52,7 @@ class StudentServiceTest {
 
         assertEquals(1, result.size());
         assertEquals("Asma", result.get(0).getFirstName());
+
         verify(studentRepository).findAll();
     }
 
@@ -58,6 +63,7 @@ class StudentServiceTest {
         List<Student> result = studentService.getAllStudents();
 
         assertTrue(result.isEmpty());
+
         verify(studentRepository).findAll();
     }
 
@@ -71,34 +77,54 @@ class StudentServiceTest {
         assertNotNull(result);
         assertEquals(1L, result.getIdStudent());
         assertEquals("Asma", result.getFirstName());
+
         verify(studentRepository).findById(1L);
     }
 
     @Test
-    void getStudentById_shouldReturnNullWhenNotFound() {
+    void getStudentById_shouldThrow404WhenNotFound() {
         when(studentRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
-        Student result = studentService.getStudentById(99L);
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> studentService.getStudentById(99L)
+        );
 
-        assertNull(result);
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
         verify(studentRepository).findById(99L);
     }
 
     @Test
     void saveStudent_shouldReturnSavedStudent() {
-        when(studentRepository.save(student)).thenReturn(student);
+        Student savedStudent = new Student();
+        savedStudent.setIdStudent(1L);
+        savedStudent.setFirstName("Asma");
+        savedStudent.setLastName("Tamarni");
+        savedStudent.setEmail("asma@example.com");
+
+        when(studentRepository.save(any(Student.class)))
+                .thenReturn(savedStudent);
 
         Student result = studentService.saveStudent(student);
 
         assertNotNull(result);
         assertEquals(1L, result.getIdStudent());
-        verify(studentRepository).save(student);
+        assertEquals("Asma", result.getFirstName());
+
+        ArgumentCaptor<Student> captor =
+                ArgumentCaptor.forClass(Student.class);
+
+        verify(studentRepository).save(captor.capture());
+
+        // A new student must be saved without an existing ID.
+        assertNull(captor.getValue().getIdStudent());
     }
 
     @Test
     void saveStudent_shouldPropagateException() {
-        when(studentRepository.save(student))
+        when(studentRepository.save(any(Student.class)))
                 .thenThrow(new RuntimeException("Database error"));
 
         assertThrows(
@@ -106,28 +132,50 @@ class StudentServiceTest {
                 () -> studentService.saveStudent(student)
         );
 
-        verify(studentRepository).save(student);
+        verify(studentRepository).save(any(Student.class));
     }
 
     @Test
-    void deleteStudent_shouldCallRepository() {
-        doNothing().when(studentRepository).deleteById(1L);
+    void deleteStudent_shouldDeleteExistingStudent() {
+        when(studentRepository.findById(1L))
+                .thenReturn(Optional.of(student));
 
         assertDoesNotThrow(() -> studentService.deleteStudent(1L));
 
-        verify(studentRepository).deleteById(1L);
+        verify(studentRepository).findById(1L);
+        verify(studentRepository).delete(student);
+    }
+
+    @Test
+    void deleteStudent_shouldThrow404WhenStudentNotFound() {
+        when(studentRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> studentService.deleteStudent(99L)
+        );
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(studentRepository).findById(99L);
+        verify(studentRepository, never()).delete(any(Student.class));
     }
 
     @Test
     void deleteStudent_shouldPropagateException() {
+        when(studentRepository.findById(1L))
+                .thenReturn(Optional.of(student));
+
         doThrow(new RuntimeException("Database error"))
-                .when(studentRepository).deleteById(1L);
+                .when(studentRepository).delete(student);
 
         assertThrows(
                 RuntimeException.class,
                 () -> studentService.deleteStudent(1L)
         );
 
-        verify(studentRepository).deleteById(1L);
+        verify(studentRepository).findById(1L);
+        verify(studentRepository).delete(student);
     }
 }

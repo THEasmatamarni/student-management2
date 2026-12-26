@@ -1,6 +1,8 @@
 package tn.esprit.studentmanagement.controllers;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.studentmanagement.entities.Department;
 import tn.esprit.studentmanagement.services.IDepartmentService;
@@ -8,27 +10,34 @@ import tn.esprit.studentmanagement.services.IDepartmentService;
 import java.util.List;
 
 @RestController
-@RequestMapping("/Depatment")
-@CrossOrigin(origins = "http://localhost:4200")
-@AllArgsConstructor
+@RequestMapping("/api/departments")
+@RequiredArgsConstructor
 public class DepartmentController {
-    private IDepartmentService departmentService;
+    private final IDepartmentService departmentService;
 
-    @GetMapping("/getAllDepartment")
-    public List<Department> getAllDepartment() { return departmentService.getAllDepartments(); }
-
-    @GetMapping("/getDepartment/{id}")
-    public Department getDepartment(@PathVariable Long id) { return departmentService.getDepartmentById(id); }
-
-    @PostMapping("/createDepartment")
-    public Department createDepartment(@RequestBody Department department) { return departmentService.saveDepartment(department); }
-
-    @PutMapping("/updateDepartment")
-    public Department updateDepartment(@RequestBody Department department) {
-        return departmentService.saveDepartment(department);
+    @GetMapping
+    public List<Department> getAllDepartments() {
+        return departmentService.getAllDepartments();
     }
 
-    @DeleteMapping("/deleteDepartment/{id}")
-    public void deleteDepartment(@PathVariable Long id) {
-      departmentService.deleteDepartment(id); }
+    @GetMapping("/{id}")
+    public Department getDepartment(@PathVariable Long id) {
+        return departmentService.getDepartmentById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<Department> createDepartment(@RequestBody Department department) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(departmentService.saveDepartment(department));
+    }
+
+    @PutMapping("/{id}")
+    public Department updateDepartment(@PathVariable Long id, @RequestBody Department department) {
+        return departmentService.updateDepartment(id, department);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteDepartment(@PathVariable Long id) {
+        departmentService.deleteDepartment(id);
+        return ResponseEntity.noContent().build();
+    }
 }
