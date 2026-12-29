@@ -1,0 +1,51 @@
+<h1>Étudiants</h1>
+<p class="lead">Données de student-service, dans sa propre base student_db.</p>
+@if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+@if (info()) { <p class="message" role="status">{{ info() }}</p> }
+
+@if (auth.isAdmin()) {
+  <section class="panel">
+    <h2>{{ draft.idStudent ? 'Modifier l’étudiant' : 'Ajouter un étudiant' }}</h2>
+    <form class="grid" #f="ngForm" (ngSubmit)="save()">
+      <label>Prénom <input name="firstName" [(ngModel)]="draft.firstName" required></label>
+      <label>Nom <input name="lastName" [(ngModel)]="draft.lastName" required></label>
+      <label>E-mail <input name="email" type="email" email [(ngModel)]="draft.email" required></label>
+      <label>Téléphone <input name="phone" [(ngModel)]="draft.phone"></label>
+      <label>Date de naissance <input name="dateOfBirth" type="date" [(ngModel)]="draft.dateOfBirth"></label>
+      <label>Département
+        <select name="department" [(ngModel)]="departmentId">
+          <option [ngValue]="null">Aucun</option>
+          @for (d of departments(); track d.idDepartment) { <option [ngValue]="d.idDepartment">{{ d.name }}</option> }
+        </select>
+      </label>
+      <div class="row">
+        <button [disabled]="f.invalid">Enregistrer</button>
+        @if (draft.idStudent) { <button type="button" class="quiet" (click)="reset()">Annuler</button> }
+      </div>
+    </form>
+  </section>
+}
+
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Département</th><th></th></tr></thead>
+    <tbody>
+      @for (s of students(); track s.idStudent) {
+        <tr>
+          <td><strong>{{ s.firstName }} {{ s.lastName }}</strong></td>
+          <td>{{ s.email }}</td>
+          <td>{{ s.phone }}</td>
+          <td>{{ s.department?.name }}</td>
+          <td class="actions">
+            @if (auth.isAdmin()) {
+              <button class="quiet" (click)="edit(s)">Modifier</button>
+              <button class="danger" (click)="remove(s)">Supprimer</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="muted">{{ loaded() ? 'Aucun étudiant pour le moment.' : 'Chargement…' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

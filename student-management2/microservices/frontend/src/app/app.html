@@ -1,0 +1,20 @@
+@if (auth.user(); as user) {
+  <header>
+    <strong class="brand">Gestion des étudiants</strong>
+    <nav aria-label="Navigation principale">
+      <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Services</a>
+      <a routerLink="/etudiants" routerLinkActive="on">Étudiants</a>
+      <a routerLink="/cours" routerLinkActive="on">Cours</a>
+      <a routerLink="/inscriptions" routerLinkActive="on">Inscriptions</a>
+      <a routerLink="/resilience" routerLinkActive="on">Résilience</a>
+    </nav>
+    <div class="row">
+      <span>{{ user.username }}</span>
+      <app-badge [tone]="auth.isAdmin() ? 'info' : 'idle'">{{ auth.isAdmin() ? 'Administrateur' : 'Lecture seule' }}</app-badge>
+      <button class="quiet" (click)="logout()">Se déconnecter</button>
+    </div>
+  </header>
+}
+<main>
+  <router-outlet />
+</main>

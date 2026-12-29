@@ -1,0 +1,9 @@
+.top { align-items: flex-start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+article.panel { margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.head { flex-wrap: nowrap; }
+.head h2 { margin: 0; }
+article > button { align-self: flex-start; margin-top: auto; }
+.result { background: var(--page); border-radius: 6px; padding: .625rem .75rem; display: grid; gap: .5rem; }
+.facts { display: flex; flex-wrap: wrap; gap: .375rem; }
+.message { margin: 0; }

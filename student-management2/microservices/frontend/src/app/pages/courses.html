@@ -1,0 +1,44 @@
+<h1>Cours</h1>
+<p class="lead">Données de course-service, dans sa propre base course_db.</p>
+@if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+@if (info()) { <p class="message" role="status">{{ info() }}</p> }
+
+@if (auth.isAdmin()) {
+  <section class="panel">
+    <h2>{{ draft.idCourse ? 'Modifier le cours' : 'Ajouter un cours' }}</h2>
+    <form class="grid" #f="ngForm" (ngSubmit)="save()">
+      <label>Nom <input name="name" [(ngModel)]="draft.name" required></label>
+      <label>Code <input name="code" [(ngModel)]="draft.code" required></label>
+      <label>Crédits <input name="credit" type="number" min="1" [(ngModel)]="draft.credit" required></label>
+      <label>Description <input name="description" [(ngModel)]="draft.description"></label>
+      <div class="row">
+        <button [disabled]="f.invalid">Enregistrer</button>
+        @if (draft.idCourse) { <button type="button" class="quiet" (click)="reset()">Annuler</button> }
+      </div>
+    </form>
+  </section>
+}
+
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>Code</th><th>Nom</th><th>Crédits</th><th>Description</th><th></th></tr></thead>
+    <tbody>
+      @for (c of courses(); track c.idCourse) {
+        <tr>
+          <td>{{ c.code }}</td>
+          <td><strong>{{ c.name }}</strong></td>
+          <td>{{ c.credit }}</td>
+          <td>{{ c.description }}</td>
+          <td class="actions">
+            @if (auth.isAdmin()) {
+              <button class="quiet" (click)="edit(c)">Modifier</button>
+              <button class="danger" (click)="remove(c)">Supprimer</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="muted">{{ loaded() ? 'Aucun cours pour le moment.' : 'Chargement…' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

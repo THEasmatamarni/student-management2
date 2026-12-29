@@ -1,0 +1,82 @@
+<h1>Inscriptions</h1>
+<p class="lead">Chaque action est une commande Axon. Elle crée un événement, puis le tableau est mis à jour dans enrollment_db.</p>
+@if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+@if (info()) { <p class="message" role="status">{{ info() }}</p> }
+
+@if (auth.isAdmin()) {
+  <section class="panel">
+    <h2>Inscrire un étudiant</h2>
+    <form class="grid" (ngSubmit)="enroll()">
+      <label>Étudiant
+        <select name="student" [(ngModel)]="studentId">
+          <option [ngValue]="null" disabled>Choisir</option>
+          @for (s of students(); track s.idStudent) { <option [ngValue]="s.idStudent">{{ s.firstName }} {{ s.lastName }}</option> }
+        </select>
+      </label>
+      <label>Cours
+        <select name="course" [(ngModel)]="courseId">
+          <option [ngValue]="null" disabled>Choisir</option>
+          @for (c of courses(); track c.idCourse) { <option [ngValue]="c.idCourse">{{ c.name }}</option> }
+        </select>
+      </label>
+      <div><button [disabled]="busy() || !studentId || !courseId">Inscrire</button></div>
+    </form>
+  </section>
+}
+
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>Étudiant</th><th>Cours</th><th>Date</th><th>Note</th><th>État</th><th></th></tr></thead>
+    <tbody>
+      @for (e of enrollments(); track e.enrollmentId) {
+        <tr [class.selected]="details()?.enrollment?.enrollmentId === e.enrollmentId">
+          <td><strong>{{ e.studentName }}</strong></td>
+          <td>{{ e.courseName }}</td>
+          <td>{{ e.enrollmentDate | date: 'dd/MM/yyyy' }}</td>
+          <td>{{ e.grade === null ? 'Pas encore' : e.grade + ' / 20' }}</td>
+          <td><app-badge [tone]="status[e.status].tone">{{ status[e.status].text }}</app-badge></td>
+          <td class="actions"><button class="quiet" (click)="open(e.enrollmentId)">Ouvrir</button></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="muted">{{ loaded() ? 'Aucune inscription pour le moment.' : 'Chargement…' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+@if (details(); as d) {
+  <section class="panel">
+    <div class="row spread">
+      <h2>{{ d.enrollment.studentName }}, {{ d.enrollment.courseName }}</h2>
+      <app-badge [tone]="d.degraded ? 'warn' : 'ok'">{{ d.degraded ? 'Mode dégradé' : 'Données complètes' }}</app-badge>
+    </div>
+
+    <dl>
+      @for (r of [{ name: 'student-service', info: d.student }, { name: 'course-service', info: d.course }]; track r.name) {
+        <div>
+          <dt>{{ r.name }}</dt>
+          <dd>
+            @if (r.info.available) { {{ r.info.label }} }
+            @else { <app-badge tone="bad">{{ failure[r.info.failure!] }}</app-badge> }
+          </dd>
+        </div>
+      }
+    </dl>
+
+    @if (auth.isAdmin() && d.enrollment.status === 'ACTIVE') {
+      <div class="row actions">
+        <label>Note sur 20 <input type="number" min="0" max="20" step="0.25" [(ngModel)]="grade"></label>
+        <button [disabled]="busy() || grade === null || grade < 0 || grade > 20" (click)="saveGrade(d.enrollment)">Noter</button>
+        <button class="danger" [disabled]="busy()" (click)="cancel(d.enrollment, 'DROPPED')">Abandon</button>
+        <button class="danger" [disabled]="busy()" (click)="cancel(d.enrollment, 'WITHDRAWN')">Retrait</button>
+      </div>
+    }
+
+    <h3>Historique des événements</h3>
+    <ol>
+      @for (ev of events(); track ev.sequence) {
+        <li><strong>{{ ev.type }}</strong> <span class="muted">{{ ev.timestamp | date: 'dd/MM/yyyy HH:mm:ss' }}</span><code>{{ ev.payload | json }}</code></li>
+      }
+    </ol>
+  </section>
+}

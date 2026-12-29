@@ -1,0 +1,100 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+# Base de donnees reservee a ce service (modele de lecture du CQRS)
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/enrollment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:admin}
+    hikari:
+      connection-timeout: 3000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  cloud:
+    openfeign:
+      micrometer:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000 # au-dela de 5 s, le service appele est considere en panne
+
+# --- CQRS / Event Sourcing ---------------------------------------------------
+axon:
+  axonserver:
+    # false = les evenements sont stockes dans MySQL, sans Axon Server
+    enabled: ${AXON_SERVER_ENABLED:true}
+    servers: ${AXON_SERVER:localhost:8124}
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
+
+# --- Resilience --------------------------------------------------------------
+# Ordre : Retry ( CircuitBreaker ( RateLimiter ( appel Feign ) ) )
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        # Reessayer ne sert a rien (ou aggrave) dans ces cas
+        ignore-exceptions:
+          - enrollment_service.client.RemoteNotFoundException
+          - enrollment_service.client.RemoteTimeoutException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+    instances:
+      studentService:
+        base-config: default
+      courseService:
+        base-config: default
+      demo:
+        base-config: default
+
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 0
+        register-health-indicator: false
+    instances:
+      studentService:
+        base-config: default
+      courseService:
+        base-config: default
+      demo:
+        base-config: default
+      demoLimiter:
+        base-config: default
+
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        permitted-number-of-calls-in-half-open-state: 3
+        # Un 404 ou un refus du RateLimiter n'est pas une panne
+        ignore-exceptions:
+          - enrollment_service.client.RemoteNotFoundException
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+    instances:
+      studentService:
+        base-config: default
+      courseService:
+        base-config: default
+      demo:
+        base-config: default
+
+app:
+  demo:
+    wrong-url: http://localhost:9999 # URL volontairement fausse (scenario "erreur reseau")

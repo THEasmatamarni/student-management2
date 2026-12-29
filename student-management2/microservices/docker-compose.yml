@@ -1,0 +1,245 @@
+# Outils seuls (services lances sur le PC) :  docker compose up -d
+# Tout, services et Angular compris :         docker compose --profile app up -d --build
+# SonarQube :                                 docker compose --profile quality up -d
+name: student-microservices
+
+x-app: &app
+  profiles: ["app"]
+  restart: unless-stopped
+
+x-env: &env
+  JAVA_TOOL_OPTIONS: -Xmx320m
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://eureka-server:8761/eureka
+  ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+  MYSQL_HOST: mysql
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-admin}
+  AXON_SERVER: axonserver:8124
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 20
+  start_period: 20s
+
+services:
+  # ---------- Outils ----------
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-admin}
+    ports:
+      - "3307:3306" # 3307 sur le PC pour ne pas gener un MySQL deja installe
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+
+  axonserver:
+    image: axoniq/axonserver:2024.2.3 # compatible Axon Framework 4
+    environment:
+      axoniq.axonserver.standalone: "true"
+    ports:
+      - "8024:8024" # tableau de bord
+      - "8124:8124" # connexion des services
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports:
+      - "9411:9411"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # lecture sans connexion pour la demonstration
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: ["quality"]
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+
+  # ---------- Services Spring ----------
+  config-server:
+    <<: *app
+    image: student-management/config-server
+    build:
+      context: .
+      args:
+        SERVICE: config-server
+    environment:
+      <<: *env
+      CONFIG_REPO_LOCATION: file:/config-repo
+    ports:
+      - "8888:8888"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/actuator/health"]
+    volumes:
+      - ./config-repo:/config-repo:ro # modifiable sans reconstruire l'image
+
+  eureka-server:
+    <<: *app
+    image: student-management/eureka-server
+    build:
+      context: .
+      args:
+        SERVICE: eureka-server
+    environment:
+      <<: *env
+    ports:
+      - "8761:8761"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8761/actuator/health"]
+
+  student-service:
+    <<: *app
+    image: student-management/student-service
+    build:
+      context: .
+      args:
+        SERVICE: student-service
+    environment:
+      <<: *env
+    ports:
+      - "8081:8081"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/actuator/health"]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  student-service-2:
+    <<: *app
+    image: student-management/student-service
+    build:
+      context: .
+      args:
+        SERVICE: student-service
+    environment:
+      <<: *env
+      SERVER_PORT: 8091 # 2e instance, pour l'equilibrage de charge
+    ports:
+      - "8091:8091"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8091/actuator/health"]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      student-service:
+        condition: service_healthy
+
+  course-service:
+    <<: *app
+    image: student-management/course-service
+    build:
+      context: .
+      args:
+        SERVICE: course-service
+    environment:
+      <<: *env
+    ports:
+      - "8082:8082"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/actuator/health"]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  enrollment-service:
+    <<: *app
+    image: student-management/enrollment-service
+    build:
+      context: .
+      args:
+        SERVICE: enrollment-service
+    environment:
+      <<: *env
+    ports:
+      - "8083:8083"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/actuator/health"]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      axonserver:
+        condition: service_started
+
+  api-gateway:
+    <<: *app
+    image: student-management/api-gateway
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+    environment:
+      <<: *env
+    ports:
+      - "8085:8080"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  # ---------- Interface Angular ----------
+  frontend:
+    <<: *app
+    image: student-management/frontend
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  axon-data:
+  axon-events:
+  sonar-data:

@@ -1,6 +1,8 @@
 package tn.esprit.studentmanagement.controllers;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.studentmanagement.entities.Enrollment;
 import tn.esprit.studentmanagement.services.IEnrollment;
@@ -8,26 +10,34 @@ import tn.esprit.studentmanagement.services.IEnrollment;
 import java.util.List;
 
 @RestController
-@RequestMapping("/Enrollment")
-@CrossOrigin(origins = "http://localhost:4200")
-@AllArgsConstructor
+@RequestMapping("/api/enrollments")
+@RequiredArgsConstructor
 public class EnrollmentController {
-    IEnrollment enrollmentService;
-    @GetMapping("/getAllEnrollment")
-    public List<Enrollment> getAllEnrollment() { return enrollmentService.getAllEnrollments(); }
+    private final IEnrollment enrollmentService;
 
-    @GetMapping("/getEnrollment/{id}")
-    public Enrollment getEnrollment(@PathVariable Long id) { return enrollmentService.getEnrollmentById(id); }
-
-    @PostMapping("/createEnrollment")
-    public Enrollment createEnrollment(@RequestBody Enrollment enrollment) { return enrollmentService.saveEnrollment(enrollment); }
-
-    @PutMapping("/updateEnrollment")
-    public Enrollment updateEnrollment(@RequestBody Enrollment enrollment) {
-        return enrollmentService.saveEnrollment(enrollment);
+    @GetMapping
+    public List<Enrollment> getAllEnrollments() {
+        return enrollmentService.getAllEnrollments();
     }
 
-    @DeleteMapping("/deleteEnrollment/{id}")
-    public void deleteEnrollment(@PathVariable Long id) {
-        enrollmentService.deleteEnrollment(id); }
+    @GetMapping("/{id}")
+    public Enrollment getEnrollment(@PathVariable Long id) {
+        return enrollmentService.getEnrollmentById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<Enrollment> createEnrollment(@RequestBody Enrollment enrollment) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(enrollmentService.saveEnrollment(enrollment));
+    }
+
+    @PutMapping("/{id}")
+    public Enrollment updateEnrollment(@PathVariable Long id, @RequestBody Enrollment enrollment) {
+        return enrollmentService.updateEnrollment(id, enrollment);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteEnrollment(@PathVariable Long id) {
+        enrollmentService.deleteEnrollment(id);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -1,0 +1,42 @@
+name: Microservices CI
+
+on:
+  push:
+    branches: [main, develop, microservices]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Services Spring
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: student-management2/microservices
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: mvn -B verify
+
+  frontend:
+    name: Interface Angular
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: student-management2/microservices/frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: student-management2/microservices/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --watch=false

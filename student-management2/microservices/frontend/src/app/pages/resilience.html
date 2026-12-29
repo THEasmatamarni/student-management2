@@ -1,0 +1,52 @@
+<div class="row spread top">
+  <div>
+    <h1>Scénarios de résilience</h1>
+    <p class="lead">Chaque scénario provoque une panne et vérifie que l’application continue de répondre.</p>
+  </div>
+  <div class="row">
+    <app-badge [tone]="validated() === scenarios.length ? 'ok' : 'idle'">{{ validated() }} / {{ scenarios.length }} validés</app-badge>
+    <button [disabled]="busy()" (click)="runAll()">Tout lancer</button>
+  </div>
+</div>
+
+<div class="cards">
+  @for (s of scenarios; track s.id) {
+    <article class="panel">
+      <div class="row spread head">
+        <h2>{{ s.title }}</h2>
+        <app-badge [tone]="badge(s.id).tone" aria-live="polite">{{ badge(s.id).text }}</app-badge>
+      </div>
+      <p>{{ s.what }}</p>
+      <p class="muted">Attendu : {{ s.expected }}</p>
+      @if (verdict(s.id); as v) {
+        <div class="result">
+          <p>{{ v.summary }}</p>
+          <div class="facts">
+            @for (f of v.facts; track f.text) { <app-badge [tone]="f.tone">{{ f.text }}</app-badge> }
+          </div>
+        </div>
+      }
+      @if (failureOf(s.id); as message) { <p class="message error">{{ message }}</p> }
+      <button class="quiet" [disabled]="busy()" (click)="runOne(s)">Lancer</button>
+    </article>
+  }
+</div>
+
+<section class="panel table-wrap">
+  <h2>Circuits en direct</h2>
+  <table>
+    <thead><tr><th>Circuit</th><th>Appels observés</th><th>Taux d’échec</th><th>État</th></tr></thead>
+    <tbody>
+      @for (c of circuits(); track c.name) {
+        <tr>
+          <td>{{ c.name }}</td>
+          <td>{{ c.recordedCalls }}</td>
+          <td>{{ c.failureRate < 0 ? 'Pas assez d’appels' : c.failureRate + ' %' }}</td>
+          <td><app-badge [tone]="circuitLabel(c.state).tone">{{ circuitLabel(c.state).text }}</app-badge></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="muted">enrollment-service ne répond pas pour le moment.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
